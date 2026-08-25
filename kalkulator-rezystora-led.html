@@ -463,6 +463,84 @@ Wzory używane w kalkulatorze
 
 
 <!-- =====================================================
+SPRAWDZENIE ISTNIEJĄCEGO UKŁADU LED (niezależne od doboru powyżej)
+===================================================== -->
+
+<div class="intro" style="margin-top:28px;">
+<b>Masz już zmontowany układ?</b> Poniższa sekcja jest niezależna od doboru rezystora powyżej — nie dobiera rezystora, tylko sprawdza, czy układ, który już złożyłeś, pracuje bezpiecznie na podstawie rzeczywiście zmierzonych wartości.
+</div>
+
+<section class="section">
+
+<h2 class="section-title">
+<span class="num">✓</span>
+Sprawdzenie istniejącego układu LED
+</h2>
+
+<p class="subtitle" style="margin:-8px 0 16px;">
+Wprowadź rzeczywiście zmierzone wartości z gotowego układu, aby sprawdzić prąd LED i obciążenie rezystora.
+</p>
+
+<div class="grid">
+
+<div>
+<div class="label-row">
+<label for="chk-vs">Napięcie zasilania VS [V]</label>
+<button type="button" class="qbtn" onclick="toggleTip('tip-chk-vs')" aria-label="Wyjaśnienie: napięcie zasilania">?</button>
+</div>
+<div id="tip-chk-vs" class="tip hidden">
+Napięcie źródła zasilającego zmontowany obwód — np. zmierzone multimetrem na zaciskach zasilacza lub baterii.
+</div>
+<input id="chk-vs" type="text" inputmode="decimal" placeholder="np. 4,61" onkeydown="if(event.key==='Enter'){calcCheck();}">
+</div>
+
+<div>
+<div class="label-row">
+<label for="chk-vf">Zmierzone napięcie LED VF [V]</label>
+<button type="button" class="qbtn" onclick="toggleTip('tip-chk-vf')" aria-label="Wyjaśnienie: zmierzone napięcie LED">?</button>
+</div>
+<div id="tip-chk-vf" class="tip hidden">
+Napięcie zmierzone multimetrem bezpośrednio na diodzie LED (na jej nóżkach), gdy układ pracuje. Używamy tej rzeczywistej wartości, a nie typowego VF z listy kolorów LED, bo rzeczywisty egzemplarz zawsze nieco się od niej różni.
+</div>
+<input id="chk-vf" type="text" inputmode="decimal" placeholder="np. 1,832" onkeydown="if(event.key==='Enter'){calcCheck();}">
+</div>
+
+<div>
+<div class="label-row">
+<label for="chk-r">Rzeczywista wartość rezystora R [Ω]</label>
+<button type="button" class="qbtn" onclick="toggleTip('tip-chk-r')" aria-label="Wyjaśnienie: rzeczywisty rezystor">?</button>
+</div>
+<div id="tip-chk-r" class="tip hidden">
+Wartość rezystora faktycznie użytego w układzie — odczytana z kodu kolorów, opisu lub zmierzona omomierzem (na odłączonym od zasilania rezystorze).
+</div>
+<input id="chk-r" type="text" inputmode="decimal" placeholder="np. 1000" onkeydown="if(event.key==='Enter'){calcCheck();}">
+</div>
+
+<div>
+<div class="label-row">
+<label for="chk-pnom">Moc znamionowa rezystora Pnom [W]</label>
+<button type="button" class="qbtn" onclick="toggleTip('tip-chk-pnom')" aria-label="Wyjaśnienie: moc znamionowa">?</button>
+</div>
+<div id="tip-chk-pnom" class="tip hidden">
+Maksymalna moc, jaką ten konkretny rezystor może bezpiecznie rozproszyć — zwykle podana na opakowaniu lub wynika z jego rozmiaru fizycznego (np. 0,25 W dla typowego przewlekanego 1/4 W).
+</div>
+<input id="chk-pnom" type="text" inputmode="decimal" placeholder="np. 0,25" onkeydown="if(event.key==='Enter'){calcCheck();}">
+</div>
+
+</div>
+
+<button onclick="calcCheck()">SPRAWDŹ UKŁAD</button>
+
+<div id="resCheck" class="results" aria-live="polite" aria-atomic="true"></div>
+
+<div class="hint" style="margin-top:10px;">
+Uwaga: ten kalkulator oblicza prąd na podstawie zmierzonego napięcia i rzeczywistej wartości rezystora (I = U<sub>R</sub>/R). To wynik obliczenia, a nie bezpośredni pomiar prądu multimetrem — jeśli chcesz zmierzyć prąd bezpośrednio, wepnij multimetr szeregowo w tor prądu (patrz ściąga niżej).
+</div>
+
+</section>
+
+
+<!-- =====================================================
 STAŁA LEGENDA
 ===================================================== -->
 
@@ -1457,6 +1535,226 @@ function calc(){
 
 
     saveState();
+}
+
+
+/* =====================================================
+SPRAWDZENIE ISTNIEJĄCEGO UKŁADU LED
+Niezależna funkcja od calc() powyżej — nie dobiera
+rezystora, tylko analizuje już zmontowany układ na
+podstawie rzeczywiście zmierzonych wartości (VS, VF, R).
+
+KRYTERIUM OCENY WYKORZYSTANIA MOCY (nie jest arbitralne —
+oparte na powszechnej praktyce inżynierskiej derateingu
+rezystorów, tej samej co "zapas 2×" użyty w calc() powyżej):
+- P >= Pnom            -> "NIEBEZPIECZNE" (rezystor pracuje
+  na/ponad granicą znamionową — realne ryzyko przegrzania
+  i uszkodzenia).
+- P >= 0,75 × Pnom      -> ostrzeżenie (rezystor pracuje
+  blisko granicy — mało zapasu na tolerancję, temperaturę
+  otoczenia i starzenie się elementu).
+- P <  0,75 × Pnom      -> "OK" (bezpieczny zapas).
+===================================================== */
+
+function calcCheck(){
+
+    const VS =
+        num(document.getElementById("chk-vs").value);
+
+    const VF =
+        num(document.getElementById("chk-vf").value);
+
+    const R =
+        num(document.getElementById("chk-r").value);
+
+    const Pnom =
+        num(document.getElementById("chk-pnom").value);
+
+
+    /* Walidacja — w kolejności z założeń */
+
+    if(!Number.isFinite(VS) || VS <= 0){
+
+        document.getElementById("resCheck").innerHTML =
+            resultBox(
+                "BŁĄD",
+                "Nie można obliczyć",
+                "Napięcie zasilania VS musi być liczbą większą od 0.",
+                "bad"
+            );
+        return;
+    }
+
+    if(!Number.isFinite(VF) || VF < 0){
+
+        document.getElementById("resCheck").innerHTML =
+            resultBox(
+                "BŁĄD",
+                "Nie można obliczyć",
+                "Zmierzone napięcie LED VF nie może być ujemne.",
+                "bad"
+            );
+        return;
+    }
+
+    if(VF >= VS){
+
+        document.getElementById("resCheck").innerHTML =
+            resultBox(
+                "BŁĄD",
+                "VF musi być mniejsze od VS",
+                `
+                Napięcie zasilania VS = ${fmt(VS)} V
+                <br>
+                Zmierzone napięcie LED VF = ${fmt(VF)} V
+                <br>
+                Rezystor musi przejąć część napięcia (VS − VF > 0) — sprawdź pomiar.
+                `,
+                "bad"
+            );
+        return;
+    }
+
+    if(!Number.isFinite(R) || R <= 0){
+
+        document.getElementById("resCheck").innerHTML =
+            resultBox(
+                "BŁĄD",
+                "Nie można obliczyć",
+                "Rzeczywista wartość rezystora R musi być liczbą większą od 0.",
+                "bad"
+            );
+        return;
+    }
+
+    if(!Number.isFinite(Pnom) || Pnom <= 0){
+
+        document.getElementById("resCheck").innerHTML =
+            resultBox(
+                "BŁĄD",
+                "Nie można obliczyć",
+                "Moc znamionowa rezystora Pnom musi być liczbą większą od 0.",
+                "bad"
+            );
+        return;
+    }
+
+
+    const UR =
+        VS - VF;
+
+    const I =
+        UR / R;
+
+    const P =
+        UR * I;
+
+    const IuA_maybe =
+        I * 1000000;
+
+    const ImA =
+        I * 1000;
+
+    const PmW =
+        P * 1000;
+
+    const usagePercent =
+        (P / Pnom) * 100;
+
+
+    if(
+        !Number.isFinite(UR) ||
+        !Number.isFinite(I) ||
+        !Number.isFinite(P) ||
+        !Number.isFinite(usagePercent)
+    ){
+
+        document.getElementById("resCheck").innerHTML =
+            resultBox(
+                "BŁĄD",
+                "Nie można obliczyć",
+                "Wprowadzone wartości dają wynik nieprawidłowy matematycznie — sprawdź dane wejściowe.",
+                "bad"
+            );
+        return;
+    }
+
+
+    const WARN_THRESHOLD =
+        0.75;
+
+    let status, statusLabel, why;
+
+    if(P >= Pnom){
+        status = "bad";
+        statusLabel = "NIEBEZPIECZNE";
+        why = `Moc wydzielana na rezystorze (${fmt(P)} W) osiąga lub przekracza jego moc znamionową (${fmt(Pnom)} W). Rezystor będzie się przegrzewał — realne ryzyko trwałego uszkodzenia lub pożaru. Zastąp go rezystorem o wyższej mocy znamionowej lub zwiększ jego rezystancję.`;
+    } else if(P >= Pnom * WARN_THRESHOLD){
+        status = "warn";
+        statusLabel = "BLISKO GRANICY";
+        why = `Moc wydzielana na rezystorze (${fmt(P)} W) to ${fmt(usagePercent)}% jego mocy znamionowej (${fmt(Pnom)} W) — powyżej progu ${fmt(WARN_THRESHOLD*100)}% przyjętego tu jako bezpieczna granica z zapasem na tolerancję rezystora, temperaturę otoczenia i starzenie się elementu. Rozważ rezystor o wyższej mocy znamionowej.`;
+    } else {
+        status = "good";
+        statusLabel = "OK";
+        why = `Moc wydzielana na rezystorze (${fmt(P)} W) to tylko ${fmt(usagePercent)}% jego mocy znamionowej (${fmt(Pnom)} W) — bezpieczny zapas.`;
+    }
+
+
+    let html = "";
+
+    html += resultBox(
+        "NAPIĘCIE NA REZYSTORZE",
+        `${fmt(UR)} V`,
+        `
+        UR = VS − VF
+        <br>
+        UR = ${fmt(VS)} V − ${fmt(VF)} V = ${fmt(UR)} V
+        `,
+        "good"
+    );
+
+    html += resultBox(
+        "PRĄD LED (obliczony)",
+        `${fmt(ImA)} mA`,
+        `
+        I = UR / R
+        <br>
+        I = ${fmt(UR)} V / ${fmt(R)} Ω = ${fmt(I)} A = ${fmt(ImA)} mA
+        `,
+        "good",
+        `Ważne rozróżnienie: to prąd obliczony na podstawie zmierzonego napięcia i rzeczywistej wartości rezystora — nie jest to bezpośredni pomiar prądu multimetrem.`
+    );
+
+    html += resultBox(
+        "MOC NA REZYSTORZE",
+        `${fmt(P)} W`,
+        `
+        P = UR × I
+        <br>
+        P = ${fmt(UR)} V × ${fmt(I)} A = ${fmt(P)} W = ${fmt(PmW)} mW
+        `,
+        "good"
+    );
+
+    html += resultBox(
+        "WYKORZYSTANIE MOCY ZNAMIONOWEJ",
+        `${fmt(usagePercent)}%`,
+        `
+        P / Pnom × 100% = ${fmt(P)} W / ${fmt(Pnom)} W × 100% = ${fmt(usagePercent)}%
+        `,
+        status
+    );
+
+    html += resultBox(
+        "STATUS BEZPIECZEŃSTWA",
+        statusLabel,
+        `Próg oceny: poniżej ${fmt(WARN_THRESHOLD*100)}% Pnom = OK, ${fmt(WARN_THRESHOLD*100)}–100% Pnom = blisko granicy, ≥100% Pnom = niebezpieczne.`,
+        status,
+        why
+    );
+
+
+    document.getElementById("resCheck").innerHTML = html;
 }
 
 
