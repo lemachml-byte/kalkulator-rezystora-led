@@ -1701,6 +1701,15 @@ function calcCheck(){
 
 
     let html = "";
+    let textLines = [];
+
+    textLines.push("Sprawdzenie istniejącego układu LED — LeMaCh");
+    textLines.push("");
+    textLines.push(`VS (napięcie zasilania): ${fmt(VS)} V`);
+    textLines.push(`VF (zmierzone napięcie LED): ${fmt(VF)} V`);
+    textLines.push(`R (rezystor): ${fmt(R)} Ω`);
+    textLines.push(`Pnom (moc znamionowa): ${fmt(Pnom)} W`);
+    textLines.push("");
 
     html += resultBox(
         "NAPIĘCIE NA REZYSTORZE",
@@ -1754,7 +1763,77 @@ function calcCheck(){
     );
 
 
+    /* przycisk kopiowania — osobny od copyBtn/lastResultText
+    kalkulatora doboru powyżej, żeby nie kolidować z jego stanem */
+
+    html =
+        `<button type="button" id="copyBtnCheck" class="copybtn" onclick="copyCheckResults()">Kopiuj wynik</button>` +
+        html;
+
     document.getElementById("resCheck").innerHTML = html;
+
+
+    textLines.push(`Napięcie na rezystorze: ${fmt(UR)} V`);
+    textLines.push(`Prąd LED (obliczony): ${fmt(ImA)} mA`);
+    textLines.push(`Moc na rezystorze: ${fmt(P)} W (${fmt(PmW)} mW)`);
+    textLines.push(`Wykorzystanie mocy znamionowej: ${fmt(usagePercent)}%`);
+    textLines.push(`Status bezpieczeństwa: ${statusLabel}`);
+
+    lastCheckResultText = textLines.join("\n");
+}
+
+
+/* =====================================================
+KOPIOWANIE WYNIKU — SEKCJA "SPRAWDZENIE ISTNIEJĄCEGO UKŁADU"
+Osobna funkcja/zmienna od copyResults()/lastResultText
+z common.js, bo obie sekcje mogą pokazywać wyniki
+jednocześnie na tej samej stronie — współdzielenie jednego
+id="copyBtn" i jednej zmiennej nadpisywałoby sobie wyniki.
+===================================================== */
+
+let lastCheckResultText = "";
+
+function copyCheckResults(){
+
+    if(!lastCheckResultText){
+        return;
+    }
+
+    const btn =
+        document.getElementById("copyBtnCheck");
+
+    function showCopied(){
+        if(btn){
+            const original = "Kopiuj wynik";
+            btn.textContent = "Skopiowano ✓";
+            setTimeout(
+                () => { btn.textContent = original; },
+                1800
+            );
+        }
+    }
+
+    if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard
+            .writeText(lastCheckResultText)
+            .then(showCopied)
+            .catch(() => {
+                if(btn){ btn.textContent = "Błąd kopiowania"; }
+            });
+    }
+    else{
+        const ta = document.createElement("textarea");
+        ta.value = lastCheckResultText;
+        document.body.appendChild(ta);
+        ta.select();
+        try{
+            document.execCommand("copy");
+            showCopied();
+        }catch(e){
+            if(btn){ btn.textContent = "Błąd kopiowania"; }
+        }
+        document.body.removeChild(ta);
+    }
 }
 
 
