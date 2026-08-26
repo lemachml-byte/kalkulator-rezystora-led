@@ -488,6 +488,10 @@ Maksymalna moc, jaką ten konkretny rezystor może bezpiecznie rozproszyć — z
 
 <button onclick="calcCheck()">SPRAWDŹ UKŁAD</button>
 
+<button type="button" class="copybtn" onclick="clearCheckForm()" style="margin-top:8px;">
+Wyczyść pola
+</button>
+
 <div id="resCheck" class="results" aria-live="polite" aria-atomic="true"></div>
 
 <div class="hint" style="margin-top:10px;">
@@ -1834,6 +1838,26 @@ function copyCheckResults(){
         }
         document.body.removeChild(ta);
     }
+}
+
+
+/* =====================================================
+WYCZYŚĆ POLA — SEKCJA "SPRAWDZENIE ISTNIEJĄCEGO UKŁADU"
+Osobna funkcja od clearForm() kalkulatora doboru powyżej —
+czyści wyłącznie pola chk-*, nie dotyka pól vs/vf/im/... ani
+stanu zapisanego przez calc().
+===================================================== */
+
+function clearCheckForm(){
+
+    document.getElementById("chk-vs").value = "";
+    document.getElementById("chk-vf").value = "";
+    document.getElementById("chk-r").value = "";
+    document.getElementById("chk-pnom").value = "";
+
+    document.getElementById("resCheck").innerHTML = "";
+
+    lastCheckResultText = "";
 }
 
 
